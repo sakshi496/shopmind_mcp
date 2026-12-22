@@ -14,6 +14,7 @@ import logging
 from dataclasses import dataclass
 
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelFallbackMiddleware
 from langchain_core.language_models import BaseChatModel
 from langgraph.errors import GraphRecursionError
 
@@ -36,14 +37,14 @@ class ChatTurn:
     content: str
 
 
-def _build_model() -> BaseChatModel:
+def _build_model(name: str) -> BaseChatModel:
     from langchain_google_genai import ChatGoogleGenerativeAI    # imported late: tests never need it
 
     settings = get_settings()
     if settings.gemini_api_key is None:
         raise AIConfigurationError("GEMINI_API_KEY is not set on the server.")
     options = {
-        "model": settings.gemini_chat_model,
+        "model": name,
         "google_api_key": settings.gemini_api_key.get_secret_value(),
         "max_output_tokens": settings.gemini_max_output_tokens,
         "timeout": settings.gemini_timeout_seconds,
@@ -67,19 +68,32 @@ def _translate_error(exc: Exception) -> AppError:
 
 
 class ShopAgent:
-    def __init__(self, model: BaseChatModel | None = None):
+    def __init__(self, model: BaseChatModel | None = None, fallbacks: list[BaseChatModel] | None = None):
         self._model = model
+        # None = build from the settings (only when we build the main model ourselves too)
+        self._fallbacks = fallbacks if fallbacks is not None or model is None else []
 
     @property
     def model(self) -> BaseChatModel:
         if self._model is None:
-            self._model = _build_model()
+            self._model = _build_model(get_settings().gemini_chat_model)
         return self._model
+
+    @property
+    def fallbacks(self) -> list[BaseChatModel]:
+        """Models tried in order when the main one fails, for example with "503 high demand"."""
+        if self._fallbacks is None:
+            settings = get_settings()
+            names = [n.strip() for n in settings.gemini_fallback_models.split(",") if n.strip()]
+            self._fallbacks = [_build_model(n) for n in names if n != settings.gemini_chat_model]
+        return self._fallbacks
 
     def run(self, history: list[ChatTurn], message: str, ctx: ChatContext) -> str:
         messages = [(turn.role, turn.content) for turn in history] + [("user", message)]
         try:
-            agent = create_agent(self.model, load_tools(ctx), system_prompt=SYSTEM_PROMPT)
+            model = self.model
+            middleware = [ModelFallbackMiddleware(*self.fallbacks)] if self.fallbacks else []
+            agent = create_agent(model, load_tools(ctx), system_prompt=SYSTEM_PROMPT, middleware=middleware)
             result = agent.invoke({"messages": messages}, config={"recursion_limit": MAX_STEPS * 2 + 1})
         except GraphRecursionError as exc:
             logger.warning("agent stopped after too many steps")

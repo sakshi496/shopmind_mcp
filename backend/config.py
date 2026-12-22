@@ -53,8 +53,10 @@ class Settings(BaseSettings):
     # --- Gemini (used from Phase 5) -----------------------------------------
     gemini_api_key: SecretStr | None = None
     gemini_chat_model: str = "gemini-3.7-flash"
+    # Tried in order if the main model fails. Comma separated; empty = no fallback.
+    gemini_fallback_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite"
     gemini_timeout_seconds: int = 45
-    gemini_max_retries: int = 3
+    gemini_max_retries: int = 2
     # Leave unset to use the model's own default (Google recommends this for Gemini 3).
     gemini_temperature: float | None = None
     # Includes the model's internal "thinking" tokens, so keep it generous.
