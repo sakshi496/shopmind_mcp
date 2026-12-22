@@ -1,0 +1,240 @@
+{
+  "company": {
+    "name": "ShopMind AI Store",
+    "support_email": "support@shopmind.example",
+    "support_phone": "1800-000-1234 (toll-free)",
+    "support_hours": "Monday to Saturday, 9:00 AM to 7:00 PM IST",
+    "currency": "Indian Rupees (INR, ₹)",
+    "last_updated": "2026-12-19"
+  },
+
+  "return_refund": {
+    "title": "Return and Refund Policy",
+    "summary": "Most items can be returned within 7 days of delivery if they meet the conditions below. Refunds are issued after the returned item passes a quality check.",
+    "subsections": [
+      {
+        "heading": "Return window and eligibility",
+        "items": [
+          "The return window is 7 days from the date of delivery. Return requests raised after 7 days are not accepted.",
+          "Items must be unused and unwashed, in their original condition, with all tags, labels, accessories, manuals and original packaging.",
+          "The order number or original invoice is required for every return."
+        ]
+      },
+      {
+        "heading": "Items that cannot be returned",
+        "items": [
+          "Innerwear and thermal innerwear sets, for hygiene reasons.",
+          "Opened or used skincare, haircare and makeup products.",
+          "Personal grooming devices such as trimmers, hair dryers, hair straighteners and electric toothbrushes once they have been unsealed or used, unless they arrived damaged or defective.",
+          "Earrings, once the seal has been broken, for hygiene reasons.",
+          "Items damaged through misuse, or returned with missing parts or accessories."
+        ]
+      },
+      {
+        "heading": "Damaged, defective or wrong items",
+        "items": [
+          "If you receive a damaged, defective or wrong item, contact support within 7 days of delivery with your order number and clear photos or a short video.",
+          "Pickup is free of charge. You can choose a replacement or a full refund, including the shipping charges you paid.",
+          "If a replacement is out of stock, a full refund is issued."
+        ]
+      },
+      {
+        "heading": "How to request a return",
+        "items": [
+          "Step 1: Contact support by email or phone within 7 days of delivery and share your order number and the reason for the return.",
+          "Step 2: You will receive a return approval and a pickup schedule within 24 hours.",
+          "Step 3: Pack the item with all its contents and hand it to the courier pickup agent.",
+          "A reverse pickup fee of ₹79 applies to change-of-mind returns and is deducted from the refund. Pickup is free for damaged, defective or wrong items."
+        ]
+      },
+      {
+        "heading": "Refunds",
+        "items": [
+          "Refunds are processed within 2 business days after the returned item passes the quality check.",
+          "Refunds go to the original payment method. UPI, card and net banking refunds take 5 to 7 business days to appear in your account. Wallet refunds reach your wallet within 24 hours.",
+          "Cash on Delivery orders are refunded by bank transfer in 5 to 7 business days, or instantly as store credit if you prefer.",
+          "Original shipping charges are refunded only for damaged, defective or wrong items.",
+          "A partial refund may apply if an item is returned with missing accessories or signs of use."
+        ]
+      },
+      {
+        "heading": "Exchanges",
+        "items": [
+          "Size and colour exchanges for clothing and footwear are available within the 7-day return window, subject to stock availability. If the size or colour you want is not available, a full refund is issued."
+        ]
+      }
+    ]
+  },
+
+  "shipping": {
+    "title": "Shipping Policy",
+    "summary": "We deliver across India to serviceable pin codes. Orders are dispatched within 1 business day of confirmation.",
+    "subsections": [
+      {
+        "heading": "Delivery options and timelines",
+        "items": [
+          "Standard delivery takes 3 to 7 business days after dispatch.",
+          "Express delivery takes 1 to 3 business days after dispatch, where available.",
+          "Remote or hard-to-reach locations may take up to 10 business days.",
+          "Business days are Monday to Saturday, excluding public holidays."
+        ]
+      },
+      {
+        "heading": "Shipping charges",
+        "items": [
+          "Standard delivery is free on orders of ₹999 and above. A charge of ₹49 applies to orders below ₹999.",
+          "Express delivery costs ₹99 per order, regardless of order value.",
+          "Cash on Delivery orders carry a handling fee of ₹40 per order.",
+          "All applicable charges are shown at checkout before you pay."
+        ]
+      },
+      {
+        "heading": "Order processing and tracking",
+        "items": [
+          "Orders are dispatched within 1 business day of confirmation. Orders placed after 4:00 PM IST, on Sundays or on public holidays are processed on the next business day.",
+          "You receive an email and SMS with a tracking link once your order has been dispatched."
+        ]
+      },
+      {
+        "heading": "Delivery coverage",
+        "items": [
+          "We deliver to serviceable pin codes across India. Enter your pin code at checkout to confirm delivery availability.",
+          "We do not currently ship outside India."
+        ]
+      },
+      {
+        "heading": "Missed deliveries and transit damage",
+        "items": [
+          "The courier attempts delivery up to 3 times. If delivery fails after 3 attempts, the order is returned to us and the product amount is refunded. Shipping charges are not refunded in this case.",
+          "If a package arrives visibly damaged, take photos and contact support within 7 days of delivery. See the Return and Refund Policy for damaged items."
+        ]
+      }
+    ]
+  },
+
+  "warranty": {
+    "title": "Warranty Policy",
+    "summary": "The warranty covers manufacturing defects only. The warranty period depends on the product category, as listed below, and starts on the date of delivery.",
+    "subsections": [
+      {
+        "heading": "General warranty terms",
+        "items": [
+          "The warranty covers defects in materials and workmanship under normal use.",
+          "The order number or invoice is required for every warranty claim.",
+          "Defective products are repaired or replaced. If neither is possible, a refund is issued.",
+          "The warranty is separate from the 7-day return policy."
+        ]
+      },
+      {
+        "heading": "Electronics warranty",
+        "items": [
+          "12 months on electronics such as headphones, earbuds, speakers, TVs, laptops, tablets, smartwatches, cameras, monitors, routers and printers.",
+          "6 months on chargers, power banks and other power accessories."
+        ]
+      },
+      {
+        "heading": "Clothing warranty",
+        "items": [
+          "Clothing does not carry a warranty.",
+          "Stitching or fabric defects must be reported within 7 days of delivery and are handled under the Return and Refund Policy."
+        ]
+      },
+      {
+        "heading": "Home & Kitchen warranty",
+        "items": [
+          "12 months on electrical appliances such as mixer grinders, air fryers, microwave ovens, kettles, coffee makers, robot vacuums, steam irons, fans and water purifiers.",
+          "3 months on non-electrical items such as cookware, containers, bedding, pillows and lunch boxes, against manufacturing defects only.",
+          "Consumables such as filters and cartridges are not covered."
+        ]
+      },
+      {
+        "heading": "Beauty & Personal Care warranty",
+        "items": [
+          "6 months on electrical grooming devices such as hair dryers, trimmers, hair straighteners and electric toothbrushes.",
+          "Skincare, haircare and makeup products do not carry a warranty. Products that arrive damaged, leaking or expired are handled under the Return and Refund Policy."
+        ]
+      },
+      {
+        "heading": "Sports & Fitness warranty",
+        "items": [
+          "6 months on sports and fitness equipment, against manufacturing defects.",
+          "3 months on footwear, against sole separation and stitching defects."
+        ]
+      },
+      {
+        "heading": "Accessories warranty",
+        "items": [
+          "12 months on watches, against movement defects.",
+          "3 months on bags, wallets, belts and backpacks, against stitching, zip and hardware defects.",
+          "3 months on sunglasses and eyewear frames, against manufacturing defects.",
+          "30 days on jewellery, against manufacturing defects. Plating wear is not covered.",
+          "Phone cases, scarves, caps and umbrellas do not carry a warranty. Defects are handled under the Return and Refund Policy."
+        ]
+      },
+      {
+        "heading": "How to make a warranty claim",
+        "items": [
+          "Step 1: Contact support by email or phone with your order number, the product name and a description of the problem, along with photos or a short video.",
+          "Step 2: Support responds within 2 business days to confirm whether the issue is covered.",
+          "Step 3: If covered, a free pickup is arranged. The product is repaired or replaced within 10 business days of reaching our service team."
+        ]
+      },
+      {
+        "heading": "What is not covered",
+        "items": [
+          "Physical damage, cracks, dents and burns caused after delivery.",
+          "Liquid damage, except for products with a water-resistance rating used within that rating.",
+          "Repairs or modifications by anyone other than an authorised service team.",
+          "Normal wear and tear, cosmetic scratches and fading.",
+          "Damage caused by misuse, incorrect installation or use of unsuitable accessories."
+        ]
+      }
+    ]
+  },
+
+  "payment_faqs": {
+    "title": "Payment FAQs",
+    "faqs": [
+      {
+        "question": "Which payment methods do you accept?",
+        "answer": "We accept UPI, credit and debit cards (Visa, Mastercard and RuPay), net banking, popular digital wallets and Cash on Delivery."
+      },
+      {
+        "question": "Is Cash on Delivery available?",
+        "answer": "Yes, Cash on Delivery is available for orders up to ₹10,000 at serviceable pin codes. A handling fee of ₹40 applies to each Cash on Delivery order."
+      },
+      {
+        "question": "Are my payment details safe?",
+        "answer": "Payments are processed through a secure payment gateway. We never see or store your full card number, CVV or UPI PIN."
+      },
+      {
+        "question": "Is EMI available?",
+        "answer": "EMI is available on selected credit cards for orders of ₹3,000 and above. Eligible options are shown at checkout."
+      },
+      {
+        "question": "Do the prices include GST?",
+        "answer": "Yes, prices on the store include applicable GST. A GST invoice is emailed to you after dispatch. If you need an invoice with your GSTIN, enter it at checkout."
+      },
+      {
+        "question": "Can I use more than one coupon on an order?",
+        "answer": "No. Only one coupon can be applied per order. Coupons cannot be combined, and discounts do not apply to shipping charges or Cash on Delivery fees."
+      },
+      {
+        "question": "My money was deducted but my order was not placed. What should I do?",
+        "answer": "The amount is automatically refunded to your original payment method within 5 to 7 business days. If it does not arrive, contact support with your transaction ID."
+      },
+      {
+        "question": "I was charged twice for one order. What should I do?",
+        "answer": "Contact support with both transaction IDs. The duplicate payment is refunded within 5 to 7 business days after verification."
+      },
+      {
+        "question": "Can I cancel my order?",
+        "answer": "You can cancel an order before it is dispatched and receive a full refund. After dispatch, you can refuse delivery or return the item under the Return and Refund Policy."
+      },
+      {
+        "question": "How long do refunds take?",
+        "answer": "Refunds are processed within 2 business days after a returned item passes the quality check. UPI, card and net banking refunds then take 5 to 7 business days, wallet refunds take up to 24 hours, and Cash on Delivery refunds are made by bank transfer in 5 to 7 business days."
+      }
+    ]
+  }
+}

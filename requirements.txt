@@ -1,0 +1,18 @@
+# ShopMind AI - Python 3.11+ recommended
+# web app
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+httpx>=0.27
+streamlit>=1.50
+# database and settings
+psycopg[binary,pool]>=3.2
+pydantic-settings>=2.4
+pandas>=2.2
+# chatbot (LangChain agent + Gemini)
+langchain[mcp]>=1.7,<1.8      # pinned: langchain.mcp is beta
+langchain-google-genai>=4.0
+# MCP server (mcp_server/server.py)
+mcp>=2.4,<3
+# tests
+pytest>=8.0
