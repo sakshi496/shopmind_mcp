@@ -25,6 +25,7 @@ from backend.agent.tools import ChatContext
 from backend.config import get_settings
 from backend.database.connection import get_pool
 from backend.database.repositories import ChatRepository
+from backend.services import memory_service
 from backend.exceptions import DatabaseUnavailableError, NotFoundError
 from backend.schemas.chat import ChatHistory, ChatRequest, ChatResponse, MessageOut, ProductCard, SessionSummary
 from backend.schemas.product import ProductOut
@@ -50,7 +51,7 @@ def _borrow() -> Iterator[psycopg.Connection]:
         raise DatabaseUnavailableError() from exc
 
 
-def handle_chat(request: ChatRequest, agent: ShopAgent) -> ChatResponse:
+def handle_chat(request: ChatRequest, agent: ShopAgent, is_admin: bool = False) -> ChatResponse:
     settings = get_settings()
     started = time.monotonic()
 
@@ -67,7 +68,10 @@ def handle_chat(request: ChatRequest, agent: ShopAgent) -> ChatResponse:
                        for r in rows if r["role"] in ("user", "assistant")]
 
     # 2. the agent answers (Gemini + tools; may read or change products)
-    ctx = ChatContext(guest_id=request.guest_id)
+    ctx = ChatContext(guest_id=request.guest_id, is_admin=is_admin)
+    if request.guest_id.startswith("user_"):
+        with _borrow() as conn:
+            ctx.memories = [f"{m['id']}: {m['content']}" for m in memory_service.list_for(conn, request.guest_id)]
     answer = agent.run(history, request.message, ctx)
 
     # 3. save the turn atomically
@@ -82,6 +86,8 @@ def handle_chat(request: ChatRequest, agent: ShopAgent) -> ChatResponse:
         with conn.transaction():
             if session_id is None:
                 session_id = chats.create_session(request.guest_id, request.message[:60])
+            conn.execute("update public.pending_actions set session_id = %s where id = any(%s::uuid[])",
+                         (session_id, ctx.proposals))
             chats.add_message(session_id, "user", request.message, [], {})
             chats.add_message(session_id, "assistant", answer, [], metadata)
 

@@ -9,6 +9,8 @@ Run from the project root:
     pytest -v
 """
 
+import os
+os.environ["REQUIRE_LOGIN"] = "false"
 import itertools
 import uuid
 
@@ -16,6 +18,8 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.agent import tools
+from backend.api.auth import is_admin
 from backend.config import get_settings
 from backend.main import app
 
@@ -38,6 +42,11 @@ def _wipe_test_data() -> None:
         conn.execute("delete from public.chat_sessions where guest_id like 'testguest%'")
 
 
+@pytest.fixture(autouse=True)
+def _run_writes_directly(monkeypatch):
+    monkeypatch.setattr(tools, "REQUIRE_CONFIRMATION", False)    # test_approvals turns it back on
+
+
 @pytest.fixture(scope="session")
 def settings():
     return get_settings()
@@ -52,6 +61,7 @@ def _clean_before_and_after(settings):
 
 @pytest.fixture(scope="session")
 def client(settings):
+    app.dependency_overrides[is_admin] = lambda: True      # tests act as admin unless they say otherwise
     with TestClient(app) as test_client:
         yield test_client
 

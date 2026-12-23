@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     # Empty = the chatbot runs the MCP server inside the API process.
     mcp_server_url: str | None = None
 
+    require_login: bool = True      # false = chat without an account
+
     # --- Chat -----------------------------------------------------------------
     chat_history_messages: int = 8    # how many earlier messages the model sees
     chat_rate_limit_per_minute: int = 20

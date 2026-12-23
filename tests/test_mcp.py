@@ -10,10 +10,10 @@ from mcp_server.server import server
 from tests.fakes import say, tool_call
 
 
-def call(name: str, **arguments):
+def call(name: str, admin: bool = True, **arguments):
     async def go():
         async with Client(server) as client:
-            return await client.call_tool(name, arguments)
+            return await client.call_tool(name, arguments, meta={"shopmind/is_admin": admin})
     return asyncio.run(go())
 
 
@@ -70,3 +70,8 @@ def test_the_chatbot_calls_its_tools_through_mcp(client, fakes, guest_id, create
     assert [p["product_code"] for p in reply["products"]] == [code]
     row = db.execute("select guest_id from product_changes where product_code = %s", (code,)).fetchone()
     assert row["guest_id"] == guest_id
+
+
+def test_without_admin_the_server_refuses_writes():
+    result = call("delete_product", admin=False, identifier="PRD-001")
+    assert result.is_error and "only an admin" in result.content[0].text

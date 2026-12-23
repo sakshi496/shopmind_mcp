@@ -10,6 +10,10 @@ import uuid
 
 import pytest
 
+from backend.agent.agent import ShopAgent
+from backend.dependencies import get_agent
+from backend.main import app
+from tests.fakes import ScriptedModel
 from backend.agent.policies import TOPICS, get_policy_text
 from backend.agent.tools import TOOL_NAMES, ChatContext, build_tools
 from tests.fakes import say, tool_call
@@ -43,7 +47,7 @@ class TestPolicies:
 
     def test_the_agent_has_exactly_the_planned_tools(self):
         names = [t.name for t in build_tools(ChatContext("g" * 20))]
-        assert names == TOOL_NAMES and len(names) == 7
+        assert names == TOOL_NAMES and len(names) == 12
 
 
 # -------------------------------------------------------------------- read tools
@@ -276,3 +280,14 @@ class TestHistory:
         meta = db.execute("select metadata from chat_messages where session_id=%s and role='assistant'",
                           (first["session_id"],)).fetchone()["metadata"]
         assert meta["tools"] == ["get_policy"]
+
+
+def test_a_busy_model_falls_back_to_the_next_one(client, guest_id):
+    busy, spare = ScriptedModel(error=RuntimeError("503 UNAVAILABLE")), ScriptedModel(script=[say("From the spare.")])
+    app.dependency_overrides[get_agent] = lambda: ShopAgent(model=busy, fallbacks=[spare])
+    try:
+        reply = client.post("/chat", json={"message": "hi", "guest_id": guest_id})
+    finally:
+        app.dependency_overrides.pop(get_agent, None)
+    assert reply.status_code == 200 and reply.json()["answer"] == "From the spare."
+    assert len(busy.calls) == 1

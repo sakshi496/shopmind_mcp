@@ -22,10 +22,10 @@ with warnings.catch_warnings():
     warnings.simplefilter("ignore", LangChainBetaWarning)      # langchain.mcp is still marked beta
     from langchain.mcp import as_langchain_tool
 
-from backend.agent.tools import ChatContext
+from backend.agent.tools import WRITE_TOOLS, ChatContext
 from backend.config import get_settings
 from backend.schemas.product import ProductOut
-from mcp_server.server import GUEST_KEY, TURN_KEY, server
+from mcp_server.server import ADMIN_KEY, GUEST_KEY, TURN_KEY, server
 
 # MCP is asynchronous and the rest of the app is not: one background event loop runs all MCP calls.
 _loop = asyncio.new_event_loop()
@@ -44,11 +44,12 @@ class _TurnClient(Client):
         self.turn = ctx
 
     async def call_tool(self, name: str, arguments: dict[str, Any] | None = None, **kwargs: Any) -> Any:
-        kwargs["meta"] = {GUEST_KEY: self.turn.guest_id}
+        kwargs["meta"] = {GUEST_KEY: self.turn.guest_id, ADMIN_KEY: self.turn.is_admin}
         result = await super().call_tool(name, arguments, **kwargs)
         collected = (result.meta or {}).get(TURN_KEY, {})
         self.turn.tools_used += collected.get("tools", [])
         self.turn.changes += collected.get("changes", [])
+        self.turn.proposals += collected.get("proposals", [])
         for data in collected.get("products", []):
             product = ProductOut.model_validate(data)
             self.turn.products.setdefault(product.id, product)
@@ -67,6 +68,7 @@ def load_tools(ctx: ChatContext) -> list[BaseTool]:
 
     async def discover() -> list[BaseTool]:
         async with client:
-            return [await as_langchain_tool(tool, client) for tool in await client.list_tools()]
+            return [await as_langchain_tool(tool, client) for tool in await client.list_tools()
+                    if ctx.is_admin or tool.name not in WRITE_TOOLS]
 
     return [_callable_from_sync(tool) for tool in _wait(discover())]

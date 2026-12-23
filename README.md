@@ -6,15 +6,15 @@ A shopping assistant for an online store. Customers chat in plain language. The 
 - **answer policy questions** (returns, delivery, warranty, payments) from `config/policies.json`,
 - **add, change and hide products** when you ask it to.
 
-There is no login or key anywhere. The chatbot calls all its tools through an **MCP server**, which other MCP clients can use too. See [ARCHITECTURE.md](ARCHITECTURE.md).
+Only admins can change the store (see **Admin access** below). The chatbot calls all its tools through an **MCP server**, which other MCP clients can use too. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
-Streamlit  ──HTTP──▶  FastAPI  ──▶  LangChain agent (Gemini) ──MCP──▶ 7 tools ──▶ PostgreSQL (Supabase)
+Streamlit  ──HTTP──▶  FastAPI  ──▶  LangChain agent (Gemini) ──MCP──▶ 12 tools ──▶ PostgreSQL (Supabase)
 ```
 
 There is no RAG, no embeddings and no vector search. One LangChain agent decides which tool to call.
 
-## The 7 tools (`backend/agent/tools.py`)
+## The 12 tools (`backend/agent/tools.py`)
 
 | Tool | Does |
 |---|---|
@@ -31,16 +31,20 @@ validation applies as in the product API (no negative prices, known categories o
 
 ## Changing the store by chatting
 
-> **You:** set the price of PRD-001 to 2499
-> **Bot:** I'll change SonicWave BassPro Wireless Headphones (PRD-001) from ₹2,799 to ₹2,499. Shall I go ahead?
-> **You:** yes
-> **Bot:** Done. The price is now ₹2,499.
+Changes are only proposed. Nothing happens until you click **Confirm** (typing "yes" is not enough).
 
-There is no login, so **anyone who can reach the app can do this**, and through the API or the Product
-management page they can also erase products permanently. Run it only on your own machine or a trusted
-network. These limits apply to the chat and MCP tools:
+### Admin access
 
-- The assistant asks for confirmation first. This is an instruction to the model, not a hard lock.
+Sign up once, then run this in the Supabase SQL Editor, and log in again:
+
+```sql
+update public.user_profiles set role = 'admin' where email = 'you@example.com';
+```
+
+Only admins can add, change, hide or import products. MCP apps outside this project are read-only.
+Keep `MCP_SERVER_URL` empty: a separately started MCP server is read-only too.
+
+- The server runs a change only after Confirm.
 - It changes **one product per request**, and deleting only **hides** a product (restore with "show PRD-001 again").
 - Every change is saved to the `product_changes` table (guest id, time, old values, new values), in the same
   database transaction as the change. To undo a mistake, read the row and set the old values back.
@@ -62,12 +66,12 @@ Edit `config/policies.json` and restart the API. Keep the section names (`return
 
 | Folder | Contents |
 |---|---|
-| `backend/agent/` | **the chatbot**: `agent.py` (LangChain agent), `tools.py` (7 tools), `prompts.py`, `policies.py` |
+| `backend/agent/` | **the chatbot**: `agent.py` (LangChain agent), `tools.py` (12 tools), `prompts.py`, `policies.py` |
 | `backend/services/` | `chat_service.py` (one chat turn), product and import services |
 | `backend/api/` | FastAPI routes: `chat`, `products`, `imports` |
 | `backend/database/` | connection pool and SQL repositories |
 | `frontend/` | Streamlit app: Shopping assistant page, Product management page |
-| `mcp_server/` | MCP server: the 7 tools for Claude Desktop and other MCP clients |
+| `mcp_server/` | MCP server: the 12 tools for Claude Desktop and other MCP clients |
 | `database/` | `schema.sql`, `seed.sql`, `product_changes.sql` (new), `drop_rag_tables.sql` (optional) |
 | `config/policies.json` | the store policies |
 | `tests/` | pytest suite |
@@ -177,3 +181,15 @@ prefixed (`TST-`, `testguest...`) and cleaned up afterwards.
 | "The AI service is busy" | rate limit on your Gemini key; wait a few seconds |
 | "That request needed too many steps" | ask for one thing at a time |
 | The bot changed something by mistake | read `product_changes` and set the old values back (or restore with "show PRD-xxx again") |
+
+## Orders, memory and deleting chats
+
+- Customers place, view and cancel their own orders in chat (Cash on Delivery). Admins approve, reject and deliver on the Orders page.
+- Pending -> Approved -> Delivered; Pending -> Rejected; Pending or Approved -> Cancelled. Rejecting or cancelling restores stock.
+- Writes are saved as proposals in `pending_actions` (10 minutes, owner only, once).
+- "My memories" shows what was saved, with delete buttons. A filter blocks obvious passwords and payment details; it cannot catch everything.
+- Users can delete their own conversations.
+
+The 12 tools: search_products, get_product, list_categories, get_policy, create_product, update_product, delete_product, place_order, view_orders, cancel_order, remember, forget.
+
+Run once in the Supabase SQL Editor, in order: `product_changes.sql`, `pending_actions.sql`, `orders.sql`, `user_memories.sql`.

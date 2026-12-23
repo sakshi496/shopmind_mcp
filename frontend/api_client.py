@@ -80,6 +80,8 @@ class ApiClient:
 
     # ----------------------------------------------------------------- plumbing
     def _request(self, method: str, path: str, *, timeout: float | None = None, **kwargs) -> Any:
+        if getattr(self, "token", None):
+            kwargs["headers"] = {"Authorization": f"Bearer {self.token}"}
         if timeout is not None:
             kwargs["timeout"] = timeout
         try:
@@ -108,6 +110,21 @@ class ApiClient:
         except ApiError:
             return False
 
+    # -------------------------------------------------------------------- login
+    def authenticate(self, action: str, data: dict) -> dict:
+        """action is "login" or "signup". Returns {"access_token", "full_name"}."""
+        return self._request("POST", f"/auth/{action}", json=data)
+
+    def my_orders(self) -> list[dict]:
+        return self._request("GET", "/orders/mine")
+
+    def is_admin(self) -> bool | None:
+        """None = could not check, so the app asks again on the next click."""
+        try:
+            return bool(self._request("GET", "/auth/me")["is_admin"])
+        except ApiError:
+            return None
+
     # --------------------------------------------------------------------- chat
     def chat(self, message: str, guest_id: str, session_id: str | None = None) -> dict:
         body: dict[str, Any] = {"message": message, "guest_id": guest_id}
@@ -121,6 +138,27 @@ class ApiClient:
     def chat_messages(self, guest_id: str, session_id: str) -> list[dict]:
         body = self._request("GET", "/chat/history", params={"guest_id": guest_id, "session_id": session_id})
         return body.get("messages") or []
+
+    def approvals(self, guest_id: str, session_id: str) -> list[dict]:
+        return self._request("GET", "/approvals", params={"guest_id": guest_id, "session_id": session_id})
+
+    def decide(self, guest_id: str, action_id: str, decision: str) -> str:
+        return self._request("POST", f"/approvals/{action_id}/{decision}", params={"guest_id": guest_id})["message"]
+
+    def delete_chat(self, guest_id: str, session_id: str) -> None:
+        self._request("DELETE", f"/chat/history/{session_id}", params={"guest_id": guest_id})
+
+    def orders(self) -> list[dict]:
+        return self._request("GET", "/orders")
+
+    def order_action(self, order_id: str, action: str) -> None:
+        self._request("POST", f"/orders/{order_id}/{action}")
+
+    def memories(self) -> list[dict]:
+        return self._request("GET", "/memories")
+
+    def delete_memory(self, memory_id: str) -> None:
+        self._request("DELETE", f"/memories/{memory_id}")
 
     # ----------------------------------------------------------------- products
     def list_products(self, **filters) -> dict:

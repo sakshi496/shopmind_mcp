@@ -11,7 +11,7 @@ Browser ─▶ Streamlit (frontend/)  ──HTTP──▶  FastAPI (backend/api/
               LangChain agent (Gemini)         │                      │
                   MCP client                   │                      │
                        │                       │                      │
-other MCP apps ─▶ MCP server ─▶ 7 tools ──▶ services/ ◀───────────────┘
+other MCP apps ─▶ MCP server ─▶ 12 tools ──▶ services/ ◀───────────────┘
                                                │
                                       database/repositories.py
                                                │
@@ -31,8 +31,7 @@ code itself stays in `backend/agent/tools.py`.
    Product cards, changes and the guest id travel in the request's and result's `_meta`, which Gemini never sees.
 6. The question and answer are saved, and the page shows the answer, product cards and any changes.
 
-For a change ("set PRD-001 to 2499"), the assistant first asks "Shall I go ahead?" and calls the tool
-after your yes. Each change is logged in `product_changes`.
+A change is only proposed; it runs after the user clicks Confirm. Product changes are logged in `product_changes`.
 
 ## Working: Product management page
 
@@ -42,7 +41,7 @@ page → `frontend/api_client.py` → FastAPI route → service → repository �
 ## Working: a request from another MCP app
 
 1. The MCP client (for example Claude Desktop) starts `mcp_server/server.py`.
-2. It asks for the tool list and receives the 7 tools.
+2. It asks for the tool list and receives the 12 tools.
 3. Its own AI model picks a tool and the server runs it.
 4. The result goes back to the client. Changes are logged with the guest id `mcp-client`.
 
@@ -61,7 +60,7 @@ backend/
   agent/
     agent.py              LangChain agent + Gemini
     mcp_tools.py          loads and calls the tools through MCP
-    tools.py              the 7 tools (served by the MCP server)
+    tools.py              the 12 tools (served by the MCP server)
     prompts.py            system prompt
     policies.py           reads config/policies.json
   services/               chat_service.py, product_service.py, import_service.py
@@ -81,7 +80,7 @@ data/                     product CSVs, generate / validate / verify scripts
 tests/                    pytest suite (test_mcp.py is new)
 ```
 
-## The 7 tools
+## The 12 tools
 
 | Tool | Type | Does |
 |---|---|---|
@@ -92,3 +91,15 @@ tests/                    pytest suite (test_mcp.py is new)
 | `create_product` | write | adds a product |
 | `update_product` | write | changes or restores a product |
 | `delete_product` | write | hides a product (does not erase it) |
+
+## Orders, memory and deleting chats
+
+- Customers place, view and cancel their own orders in chat (Cash on Delivery). Admins approve, reject and deliver on the Orders page.
+- Pending -> Approved -> Delivered; Pending -> Rejected; Pending or Approved -> Cancelled. Rejecting or cancelling restores stock.
+- Writes are saved as proposals in `pending_actions` (10 minutes, owner only, once).
+- "My memories" shows what was saved, with delete buttons. A filter blocks obvious passwords and payment details; it cannot catch everything.
+- Users can delete their own conversations.
+
+The 12 tools: search_products, get_product, list_categories, get_policy, create_product, update_product, delete_product, place_order, view_orders, cancel_order, remember, forget.
+
+Run once in the Supabase SQL Editor, in order: `product_changes.sql`, `pending_actions.sql`, `orders.sql`, `user_memories.sql`.

@@ -54,7 +54,7 @@ def open_pool() -> None:
         kwargs={"row_factory": dict_row, "prepare_threshold": None, "connect_timeout": 10},
         configure=_configure,
         check=ConnectionPool.check_connection,  # drop dead connections automatically
-        max_idle=300,
+        max_idle=1500,
         max_lifetime=1800,
         timeout=10,
         open=False,

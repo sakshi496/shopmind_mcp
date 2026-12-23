@@ -9,12 +9,13 @@ from fastapi import APIRouter, Depends, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
+from backend.api.auth import require_admin
 from backend.database.connection import get_db
 from backend.exceptions import PayloadTooLargeError, UnsupportedFileError
 from backend.schemas.product import ImportResult
 from backend.services import import_service
 
-router = APIRouter(prefix="/imports", tags=["Product import"])
+router = APIRouter(prefix="/imports", tags=["Product import"], dependencies=[Depends(require_admin)])
 
 
 @router.post(

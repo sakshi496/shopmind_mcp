@@ -10,6 +10,7 @@ Then open  http://127.0.0.1:8000/docs  for the interactive API documentation.
 """
 
 import logging
+import time
 from contextlib import asynccontextmanager
 
 import psycopg
@@ -17,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-from backend.api import chat, imports, products
+from backend.api import approvals, chat, imports, memories, orders, products
 from backend.config import get_settings
 from backend.database.connection import close_pool, get_pool, open_pool
 from backend.exceptions import AppError
@@ -40,20 +41,33 @@ async def lifespan(app: FastAPI):
     close_pool()
 
 
+from backend.api import auth  # noqa: E402
+
 app = FastAPI(
     title="ShopMind AI API",
     version=__version__,
     description=(
         "Backend for the ShopMind AI shopping assistant.\n\n"
-        "The chat endpoint answers product and policy questions and can add, change and hide products.\n\n"
-        "There is no login: every endpoint is open, so only run this where you trust everyone who can reach it."
+        "Reading products is open. Changing the store needs an admin login; orders and memories need a login."
     ),
     lifespan=lifespan,
 )
 
+app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(imports.router)
 app.include_router(chat.router)
+app.include_router(approvals.router)
+app.include_router(orders.router)
+app.include_router(memories.router)
+
+
+@app.middleware("http")
+async def log_time(request: Request, call_next):
+    started = time.monotonic()
+    response = await call_next(request)
+    logger.info("TIME %s %s %.1fs", request.method, request.url.path, time.monotonic() - started)
+    return response
 
 
 # ------------------------------------------------------------------ health

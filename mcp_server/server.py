@@ -9,7 +9,7 @@ FastAPI server nor a Gemini key: only the database in .env.
     python mcp_server/server.py                    # stdio (the client starts it)
     python mcp_server/server.py --http             # http://127.0.0.1:8001/mcp
 
-There is no login. Anyone who can reach this server can change the store.
+There is no login here, so run on its own this server is read-only.
 """
 
 import argparse
@@ -31,8 +31,10 @@ from backend.database.connection import close_pool, open_pool  # noqa: E402
 
 CLIENT_ID = "mcp-client"          # who made the change, in the product_changes table
 GUEST_KEY = "shopmind/guest_id"   # request _meta sent by the chatbot
+ADMIN_KEY = "shopmind/is_admin"
+_trust_caller = True               # False when run on its own: outside apps are read-only
 TURN_KEY = "shopmind/turn"        # result _meta sent back to it
-READ_ONLY = {"search_products", "get_product", "list_categories", "get_policy"}
+READ_ONLY = {"view_orders", "search_products", "get_product", "list_categories", "get_policy"}
 
 INSTRUCTIONS = """\
 Tools for the ShopMind online store. Prices are in Indian Rupees.
@@ -49,15 +51,17 @@ def _register(name: str) -> None:
     template = next(t for t in build_tools(ChatContext(guest_id=CLIENT_ID)) if t.name == name)
 
     def call(*, mcp_ctx: Context, **kwargs) -> CallToolResult:
-        sent = (mcp_ctx.request_context.meta or {}).get(GUEST_KEY)      # the chatbot says which guest this is
-        ctx = ChatContext(guest_id=str(sent)[:64] if sent else CLIENT_ID)   # fresh for every call
+        meta = mcp_ctx.request_context.meta or {}
+        sent = meta.get(GUEST_KEY) if _trust_caller else None                                      # the chatbot says who this is
+        ctx = ChatContext(guest_id=str(sent)[:64] if sent else CLIENT_ID,
+                          is_admin=_trust_caller and meta.get(ADMIN_KEY) is True)   # fresh for every call
         tool = next(t for t in build_tools(ctx) if t.name == name)
         result = tool.func(**kwargs)
         return CallToolResult(
             content=[TextContent(type="text", text=result)],
             is_error=result.startswith("ERROR:"),
             # Not shown to the model: the chatbot uses it for product cards and the list of changes.
-            _meta={TURN_KEY: {"tools": ctx.tools_used, "changes": ctx.changes,
+            _meta={TURN_KEY: {"tools": ctx.tools_used, "changes": ctx.changes, "proposals": ctx.proposals,
                               "products": [p.model_dump(mode="json") for p in ctx.products.values()]}},
         )
 
@@ -91,6 +95,8 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8001, help="HTTP port (default 8001)")
     args = parser.parse_args()
 
+    global _trust_caller
+    _trust_caller = False
     open_pool()
     try:
         if args.http:

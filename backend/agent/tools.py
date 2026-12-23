@@ -7,7 +7,7 @@ you already had: product_service (validation + SQL) and the policy reader.
     search_products   get_product   list_categories   get_policy       (read)
     create_product    update_product    delete_product                 (write)
 
-Everyone who uses the chat or the MCP server can use all of them. To keep that safe:
+Everyone can use the read tools; only admins can use the write tools. Also:
   * delete only HIDES a product (is_active = false); nothing is ever erased.
   * every tool touches ONE product at a time.
   * every change is saved to product_changes (who, when, old and new values),
@@ -28,6 +28,7 @@ from uuid import UUID
 
 from langchain_core.tools import BaseTool, tool
 from psycopg import Error as PsycopgError
+from psycopg.types.json import Jsonb
 from psycopg_pool import PoolTimeout
 from pydantic import ValidationError
 
@@ -36,7 +37,7 @@ from backend.database.connection import get_pool
 from backend.database.repositories import CategoryRepository, ProductChangeRepository
 from backend.exceptions import AppError, ConflictError, DatabaseUnavailableError
 from backend.schemas.product import ProductCreate, ProductFilters, ProductOut, ProductUpdate
-from backend.services import product_service
+from backend.services import memory_service, order_service, product_service
 
 logger = logging.getLogger("shopmind.agent.tools")
 
@@ -49,7 +50,11 @@ class ChatContext:
     """What one chat turn collects while the agent works (one per request)."""
 
     guest_id: str
+    is_admin: bool = False      # set by the server from the login, never by the model
     products: dict[UUID, ProductOut] = field(default_factory=dict)   # shown as cards, in order
+    confirmed: bool = False      # True only when the owner clicked Confirm
+    proposals: list[str] = field(default_factory=list)   # ids waiting for Confirm
+    memories: list[str] = field(default_factory=list)    # "id: text", given to the model
     changes: list[str] = field(default_factory=list)                 # "Updated PRD-001 (price)"
     tools_used: list[str] = field(default_factory=list)
 
@@ -118,6 +123,91 @@ def _next_number(conn: Any) -> int:
 
 
 # ------------------------------------------------------------------------- tools
+REQUIRE_CONFIRMATION = True      # only tests turn this off
+
+
+def snapshot(args: dict[str, Any]) -> dict[str, Any] | None:
+    """Current values of the fields a proposal would change (None for a new product)."""
+    if "product_codes" in args:
+        with _db() as conn:
+            return order_service.quote(conn, args["product_codes"], args["quantities"])
+    if "identifier" not in args:
+        return None
+    with _db() as conn:
+        now = product_service.get_product(conn, args["identifier"].strip(), include_inactive=True)
+    data = now.model_dump(mode="json")
+    return {"name": data["product_name"], **{k: data[k] for k in args if k in data}}
+
+
+def _propose(ctx: ChatContext, action: str, args: dict[str, Any]) -> str:
+    args = {k: v for k, v in args.items() if v is not None}
+    before = snapshot(args)
+    if action == "remember":
+        memory_service.check(args["content"])
+        summary = f"Remember: {args['content']}"
+    elif action == "forget":
+        with _db() as conn:
+            saved = {str(m["id"]): m["content"] for m in memory_service.list_for(conn, ctx.guest_id)}
+        if args["memory_id"] not in saved:
+            return "ERROR: memory not found."
+        summary = f"Forget: {saved[args['memory_id']]}"
+    elif action == "place_order":
+        lines = ", ".join(f"{i['qty']} x {i['name']} at ₹{i['price']:g}" for i in before["items"])
+        summary = (f"Order: {lines}. Total ₹{before['total']:g}, Cash on Delivery. "
+                   f"{args['name']}, {args['phone']}, {args['address']}")
+    elif action == "cancel_order":
+        with _db() as conn:
+            mine = {str(o["id"]): o for o in order_service.list_orders(conn, ctx.guest_id)}
+        if args["order_id"] not in mine:
+            return "ERROR: order not found."
+        summary = f"Cancel order: {mine[args['order_id']]['items']}"
+    elif before is None:
+        summary = "Add " + ", ".join(f"{k.replace('_', ' ')}: {v}" for k, v in args.items())
+    elif action == "delete_product":
+        summary = f"Hide {args['identifier']} ({before['name']}) from customers"
+    else:
+        changes = {k: v for k, v in args.items() if k != "identifier"}
+        if not changes:
+            return "ERROR: no change was given."
+        ProductUpdate(**changes)
+        summary = f"{args['identifier']} ({before['name']}): " + ", ".join(
+            f"{k.replace('_', ' ')} {before.get(k)} -> {v}" for k, v in changes.items())
+    with _db() as conn:
+        row = conn.execute(
+            "insert into public.pending_actions (owner, action, args, before, summary) "
+            "values (%s, %s, %s, %s, %s) returning id",
+            (ctx.guest_id, action, Jsonb(args), Jsonb(before) if before else None, summary)).fetchone()
+    ctx.proposals.append(str(row["id"]))
+    return f"PROPOSED, NOT DONE: {summary}. The user must click Confirm."
+
+
+def _admin_only(fn: Callable[..., str]) -> Callable[..., str]:
+    """Refuse a write tool unless this turn belongs to an admin."""
+    def decorate(ctx: ChatContext) -> Callable[..., str]:
+        @wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> str:
+            if not ctx.is_admin:
+                return "ERROR: only an admin can change the store."
+            if REQUIRE_CONFIRMATION and not ctx.confirmed:
+                return _propose(ctx, fn.__name__, kwargs)
+            return fn(*args, **kwargs)
+        return wrapper
+    return decorate
+
+
+def _login_only(ctx: ChatContext, confirm: bool):
+    def decorate(fn: Callable[..., str]) -> Callable[..., str]:
+        @wraps(fn)
+        def wrapper(**kwargs: Any) -> str:
+            if not ctx.guest_id.startswith("user_"):
+                return "ERROR: please log in first."
+            if confirm and not ctx.confirmed:
+                return _propose(ctx, fn.__name__, kwargs)
+            return fn(**kwargs)
+        return wrapper
+    return decorate
+
+
 def build_tools(ctx: ChatContext) -> list[BaseTool]:
     """The seven tools, bound to this one chat turn (so they can collect cards and changes)."""
 
@@ -207,6 +297,7 @@ def build_tools(ctx: ChatContext) -> list[BaseTool]:
     # ---- write ---------------------------------------------------------------
     @tool(parse_docstring=True)
     @_safe
+    @lambda fn: _admin_only(fn)(ctx)
     def create_product(
         product_name: str,
         brand: str,
@@ -256,6 +347,7 @@ def build_tools(ctx: ChatContext) -> list[BaseTool]:
 
     @tool(parse_docstring=True)
     @_safe
+    @lambda fn: _admin_only(fn)(ctx)
     def update_product(
         identifier: str,
         price: float | None = None,
@@ -309,6 +401,7 @@ def build_tools(ctx: ChatContext) -> list[BaseTool]:
 
     @tool(parse_docstring=True)
     @_safe
+    @lambda fn: _admin_only(fn)(ctx)
     def delete_product(identifier: str) -> str:
         """Hide ONE product from customers (it is not erased and can be restored later).
         Call only after the user confirmed.
@@ -332,10 +425,79 @@ def build_tools(ctx: ChatContext) -> list[BaseTool]:
         return _json({"result": "hidden", "product_code": before.product_code,
                       "note": "Customers no longer see it. It can be restored with update_product is_active=true."})
 
-    return [search_products, get_product, list_categories, get_policy,
-            create_product, update_product, delete_product]
+    @tool(parse_docstring=True)
+    @_safe
+    @_login_only(ctx, confirm=True)
+    def place_order(product_codes: list[str], quantities: list[int], name: str, phone: str, address: str) -> str:
+        """Propose a Cash on Delivery order. Ask the user for every detail first.
 
+        Args:
+            product_codes: Product codes such as ["PRD-001"].
+            quantities: Quantity for each code, in the same order.
+            name: Recipient's name.
+            phone: Recipient's phone number.
+            address: Full delivery address with pin code.
+        """
+        with _db() as conn:
+            order_id = order_service.place(conn, ctx.guest_id, product_codes, quantities, name, phone, address)
+        return _json({"result": "placed, waiting for admin approval", "order_id": order_id})
+
+    @tool
+    @_safe
+    @_login_only(ctx, confirm=False)
+    def view_orders() -> str:
+        """List the logged-in user's own orders and their status."""
+        with _db() as conn:
+            return _json(order_service.list_orders(conn, ctx.guest_id))
+
+    @tool(parse_docstring=True)
+    @_safe
+    @_login_only(ctx, confirm=True)
+    def cancel_order(order_id: str) -> str:
+        """Propose cancelling one of the user's Pending or Approved orders.
+
+        Args:
+            order_id: The order id from view_orders.
+        """
+        with _db() as conn:
+            order_service.change(conn, order_id, "cancelled", owner=ctx.guest_id)
+        return _json({"result": "cancelled"})
+
+    @tool(parse_docstring=True)
+    @_safe
+    @_login_only(ctx, confirm=True)
+    def remember(content: str) -> str:
+        """Propose saving a lasting preference, such as a favourite brand or delivery address.
+        Never use it for passwords or payment details.
+
+        Args:
+            content: One short fact about the user.
+        """
+        with _db() as conn:
+            memory_service.save(conn, ctx.guest_id, content)
+        return _json({"result": "saved"})
+
+    @tool(parse_docstring=True)
+    @_safe
+    @_login_only(ctx, confirm=True)
+    def forget(memory_id: str) -> str:
+        """Propose deleting one saved memory.
+
+        Args:
+            memory_id: The id shown next to the saved memory.
+        """
+        with _db() as conn:
+            memory_service.delete(conn, ctx.guest_id, memory_id)
+        return _json({"result": "forgotten"})
+
+    return [search_products, get_product, list_categories, get_policy,
+            create_product, update_product, delete_product,
+            place_order, view_orders, cancel_order, remember, forget]
+
+
+WRITE_TOOLS = {"create_product", "update_product", "delete_product"}
 
 TOOL_NAMES = ["search_products", "get_product", "list_categories", "get_policy",
-              "create_product", "update_product", "delete_product"]
+              "create_product", "update_product", "delete_product",
+              "place_order", "view_orders", "cancel_order", "remember", "forget"]
 assert set(TOPICS) == {"returns", "shipping", "warranty", "payments", "contact"}   # keeps the Literal above honest

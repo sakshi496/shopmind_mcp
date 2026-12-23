@@ -344,6 +344,10 @@ class ChatRepository:
             (session_id, limit),
         ).fetchall()
 
+    def delete_session(self, session_id: UUID, guest_id: str) -> bool:
+        return self.conn.execute("delete from public.chat_sessions where id = %s and guest_id = %s",
+                                 (session_id, guest_id)).rowcount == 1
+
     def list_sessions(self, guest_id: str, limit: int = 50) -> list[Row]:
         return self.conn.execute(
             f"{self._SESSION_SELECT} where s.guest_id = %s order by s.last_message_at desc limit %s",
