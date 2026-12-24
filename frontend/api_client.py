@@ -160,6 +160,15 @@ class ApiClient:
     def delete_memory(self, memory_id: str) -> None:
         self._request("DELETE", f"/memories/{memory_id}")
 
+    def llm_settings(self) -> dict:
+        return self._request("GET", "/llm-settings")
+
+    def test_llm(self, choice: dict) -> dict:
+        return self._request("POST", "/llm-settings/test", json=choice, timeout=90)
+
+    def activate_llm(self, choice: dict) -> None:
+        self._request("PUT", "/llm-settings", json=choice)
+
     # ----------------------------------------------------------------- products
     def list_products(self, **filters) -> dict:
         params = {k: v for k, v in filters.items() if v not in (None, "")}

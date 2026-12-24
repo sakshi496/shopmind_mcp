@@ -12,6 +12,7 @@ pandas>=2.2
 # chatbot (LangChain agent + Gemini)
 langchain[mcp]>=1.7,<1.8      # pinned: langchain.mcp is beta
 langchain-google-genai>=4.0
+langchain-openai>=1.0
 # MCP server (mcp_server/server.py)
 mcp>=2.4,<3
 # tests

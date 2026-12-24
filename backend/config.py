@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     chat_rate_limit_per_minute: int = 20
 
     # --- Gemini (used from Phase 5) -----------------------------------------
+    llm_api_key: SecretStr | None = None      # key of the self-hosted model
     gemini_api_key: SecretStr | None = None
     gemini_chat_model: str = "gemini-3.7-flash"
     # Tried in order if the main model fails. Comma separated; empty = no fallback.

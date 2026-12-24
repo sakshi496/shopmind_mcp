@@ -1,5 +1,4 @@
 # ShopMind AI
-
 A shopping assistant for an online store. Customers chat in plain language. The assistant can:
 
 - **look up products** (price, stock, specs) from the live database,
@@ -193,3 +192,5 @@ prefixed (`TST-`, `testguest...`) and cleaned up afterwards.
 The 12 tools: search_products, get_product, list_categories, get_policy, create_product, update_product, delete_product, place_order, view_orders, cancel_order, remember, forget.
 
 Run once in the Supabase SQL Editor, in order: `product_changes.sql`, `pending_actions.sql`, `orders.sql`, `user_memories.sql`.
+For CLOUD hosting we have used kaggle refer to ipynb file
+for this we have use llama.cpp server and Qwen 3B LLM used LLM_API_KEY saved in .env file 

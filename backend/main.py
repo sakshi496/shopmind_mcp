@@ -18,7 +18,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from psycopg_pool import PoolTimeout
 
-from backend.api import approvals, chat, imports, memories, orders, products
+from backend.api import approvals, chat, imports, llm_settings, memories, orders, products
 from backend.config import get_settings
 from backend.database.connection import close_pool, get_pool, open_pool
 from backend.exceptions import AppError
@@ -60,6 +60,7 @@ app.include_router(chat.router)
 app.include_router(approvals.router)
 app.include_router(orders.router)
 app.include_router(memories.router)
+app.include_router(llm_settings.router)
 
 
 @app.middleware("http")

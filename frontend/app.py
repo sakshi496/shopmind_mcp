@@ -53,4 +53,5 @@ if st.session_state.get("token") and not st.session_state.get("is_admin"):
 if st.session_state.get("is_admin"):       # hiding is convenience; the API enforces the rule
     entries.append(st.Page("pages/product_management.py", title="Product management", icon=":material/inventory_2:"))
     entries.append(st.Page("pages/orders.py", title="All orders", icon=":material/receipt_long:"))
+    entries.append(st.Page("pages/ai_settings.py", title="AI settings", icon=":material/tune:"))
 st.navigation(entries).run()
